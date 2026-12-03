@@ -68,6 +68,15 @@ import {
   jcreverbFX,
   jcreverbSwitch,
 } from "./modules/fxModulesInstances/jcreverbFX.js";
+// Bass pedals (AudioWorklet DSP)
+import {
+  ocdDriveFX,
+  ocdDriveSwitch,
+  bassFuzzFX,
+  bassFuzzSwitch,
+  octaveDownFX,
+  octaveDownSwitch,
+} from "./modules/fxModulesInstances/bassPedalsFX.js";
 import {
   IRConvolverAmp,
   IRConvolverAmpPowerSwitch,
@@ -105,6 +114,11 @@ fxModules.push(pingpongDelayFX); // pingpong delay module
 fxModules.push(reverbFX); // reverb module
 fxModules.push(jcreverbFX); // jcreverb module
 
+// Bass pedals
+fxModules.push(octaveDownFX); // octave down module
+fxModules.push(ocdDriveFX); // OCD drive module
+fxModules.push(bassFuzzFX); // bass fuzz module
+
 // add the fx buttons to the fxButtons array
 // Pitch, Filters, and EQs
 fxButtons.push(volumeSwitch); // volume button
@@ -131,6 +145,11 @@ fxButtons.push(delaySwitch); // delay button
 fxButtons.push(pingpongDelaySwitch); // pingpong delay button
 fxButtons.push(reverbSwitch); // reverb button
 fxButtons.push(jcreverbSwitch); // jcreverb button
+
+// Bass pedals
+fxButtons.push(octaveDownSwitch); // octave down button
+fxButtons.push(ocdDriveSwitch); // OCD drive button
+fxButtons.push(bassFuzzSwitch); // bass fuzz button
 
 // add the IRConvolverAmp module and button to the fxModules and fxButtons arrays
 fxModules.push(IRConvolverAmp);

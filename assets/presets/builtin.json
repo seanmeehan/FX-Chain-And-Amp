@@ -31,5 +31,26 @@
     ],
     "ampOn": true,
     "ampType": "Allure_67_Brit_Greenback"
+  },
+  {
+    "name": "★ Russian Circles (Brian Cook)",
+    "pedals": [
+      { "id": "octave-down-module", "on": false, "sliders": [1, 0.7, 0, 500] },
+      { "id": "ocd-drive-module", "on": true, "sliders": [5.5, 2, 3, 2, -8, 1] },
+      { "id": "bass-fuzz-module", "on": false, "sliders": [7, 6, -14, 0.9, 150, -70] }
+    ],
+    "ampOn": true,
+    "ampType": "Bass_8x10_Synth"
+  },
+  {
+    "name": "★ Post-rock bass wall",
+    "pedals": [
+      { "id": "compressor-module", "on": true, "sliders": [5, -28] },
+      { "id": "octave-down-module", "on": true, "sliders": [1, 0.6, 0, 450] },
+      { "id": "bass-fuzz-module", "on": true, "sliders": [8, 4, -14, 1, 140, -70] },
+      { "id": "reverb-module", "on": true, "sliders": [4, 0.1, 0.15] }
+    ],
+    "ampOn": true,
+    "ampType": "Bass_8x10_Synth"
   }
 ]

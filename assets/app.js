@@ -99,6 +99,7 @@ const PEDAL_CATEGORIES = [
   ["Gain & Distortion", ["trebleboost-module", "distortion-module", "distortion-module-2", "bitcrusher-module", "chebydistortion-module", "fuzz-module"]],
   ["Modulation", ["chorus-module", "phaser-module", "tremolo-module", "vibrato-module"]],
   ["Delay & Reverb", ["delay-module", "pingpong-delay-module", "reverb-module", "jcreverb-module"]],
+  ["Bass", ["octave-down-module", "ocd-drive-module", "bass-fuzz-module"]],
 ];
 
 function openPicker() {

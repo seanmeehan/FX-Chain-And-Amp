@@ -8,9 +8,10 @@ const VALID_MODULE_IDS = new Set([
   "chebydistortion-module", "fuzz-module", "chorus-module", "phaser-module",
   "tremolo-module", "vibrato-module", "delay-module", "pingpong-delay-module",
   "reverb-module", "jcreverb-module",
+  "octave-down-module", "ocd-drive-module", "bass-fuzz-module",
 ]);
 
-const SYSTEM_PROMPT = `You are a guitar tone expert. Given a guitarist's name, you output a JSON preset for a browser-based guitar effects app.
+const SYSTEM_PROMPT = `You are a guitar and bass tone expert. Given a guitarist's or bassist's name, you output a JSON preset for a browser-based guitar/bass effects app.
 
 AVAILABLE MODULES (use only these IDs, in any order):
 - volume-module: [volume (-50→0, default 0)]
@@ -31,6 +32,9 @@ AVAILABLE MODULES (use only these IDs, in any order):
 - pingpong-delay-module: [delayTime (0.1→1s, default 0.5), feedback (0→1, default 0.5), mix (0→1, default 0.5)]
 - reverb-module: [decay (0.1→10s, default 5), preDelay (0.1→1s, default 0.5), mix (0→1, default 0.5)]
 - jcreverb-module: [roomSize (0.1→1, default 0.5), mix (0→1, default 0.5)]
+- octave-down-module: [dry (0→1.5, default 1), oct1 (0→1.5, default 0.8), oct2 (0→1.5, default 0), tone (150→2000 Hz, default 500)] — OC-2/POG-style analogue octave down, best before drive/fuzz
+- ocd-drive-module: [drive (0→10, default 5), bass (-15→15 dB, default 0), mid (-15→15 dB, default 0), treble (-15→15 dB, default 0), level (-40→12 dB, default -6), blend (0→1, default 1)] — Fulltone OCD-style MOSFET overdrive, works on guitar and bass
+- bass-fuzz-module: [fuzz (0→10, default 6), tone (0→10, default 5), level (-40→12 dB, default -12), clean (0→1.5, default 0.8), xover (60→400 Hz, default 150), gate (-90→-30 dB, default -70)] — bass fuzz with a clean low-passed sub blended under it
 
 AVAILABLE AMPS (choose one, or set ampOn: false for no amp):
 - Allure_59_Tweed_P10N — vintage Fender Tweed (warm, clean, bluesy)
@@ -39,6 +43,9 @@ AVAILABLE AMPS (choose one, or set ampOn: false for no amp):
 - Allure_67_Brit_Greenback — Marshall (classic rock crunch, British)
 - Allure_70s_WhoWatt_100 — Hiwatt (loud, punchy, clean headroom)
 - Allure_90s_Cali_V30 — Mesa Boogie (high-gain, modern metal/rock)
+- Bass_8x10_Synth — bass 8x10 cab, no horn (Ampeg SVT-810 style; big, dark, rock/heavy bass)
+- Bass_4x10_Synth — bass 4x10 cab with horn (tighter, more top end and clank)
+For bassists always use a Bass_ cab; for guitarists never use one.
 
 OUTPUT FORMAT — respond with ONLY a raw JSON object, no markdown, no explanation:
 {
