@@ -77,6 +77,11 @@ import {
   octaveDownFX,
   octaveDownSwitch,
 } from "./modules/fxModulesInstances/bassPedalsFX.js";
+// Ambient
+import {
+  padReverbFX,
+  padReverbSwitch,
+} from "./modules/fxModulesInstances/padReverbFX.js";
 import {
   IRConvolverAmp,
   IRConvolverAmpPowerSwitch,
@@ -113,6 +118,7 @@ fxModules.push(delayFX); // delay module
 fxModules.push(pingpongDelayFX); // pingpong delay module
 fxModules.push(reverbFX); // reverb module
 fxModules.push(jcreverbFX); // jcreverb module
+fxModules.push(padReverbFX); // bloom pad reverb module
 
 // Bass pedals
 fxModules.push(octaveDownFX); // octave down module
@@ -145,6 +151,7 @@ fxButtons.push(delaySwitch); // delay button
 fxButtons.push(pingpongDelaySwitch); // pingpong delay button
 fxButtons.push(reverbSwitch); // reverb button
 fxButtons.push(jcreverbSwitch); // jcreverb button
+fxButtons.push(padReverbSwitch); // bloom pad reverb button
 
 // Bass pedals
 fxButtons.push(octaveDownSwitch); // octave down button

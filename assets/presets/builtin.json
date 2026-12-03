@@ -52,5 +52,15 @@
     ],
     "ampOn": true,
     "ampType": "Bass_8x10_Synth"
+  },
+  {
+    "name": "★ Ambient bloom",
+    "pedals": [
+      { "id": "compressor-module", "on": true, "sliders": [6, -30] },
+      { "id": "chorus-module", "on": true, "sliders": [0.6, 0.5, 0.3] },
+      { "id": "pad-reverb-module", "on": true, "sliders": [18, 0.55, 0.25, 0.8, 5000, 0, 0.6] }
+    ],
+    "ampOn": true,
+    "ampType": "Allure_64_USDeluxe_P12N"
   }
 ]

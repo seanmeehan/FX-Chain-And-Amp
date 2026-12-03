@@ -9,6 +9,7 @@ const VALID_MODULE_IDS = new Set([
   "tremolo-module", "vibrato-module", "delay-module", "pingpong-delay-module",
   "reverb-module", "jcreverb-module",
   "octave-down-module", "ocd-drive-module", "bass-fuzz-module",
+  "pad-reverb-module",
 ]);
 
 const SYSTEM_PROMPT = `You are a guitar and bass tone expert. Given a guitarist's or bassist's name, you output a JSON preset for a browser-based guitar/bass effects app.
@@ -32,6 +33,7 @@ AVAILABLE MODULES (use only these IDs, in any order):
 - pingpong-delay-module: [delayTime (0.1→1s, default 0.5), feedback (0→1, default 0.5), mix (0→1, default 0.5)]
 - reverb-module: [decay (0.1→10s, default 5), preDelay (0.1→1s, default 0.5), mix (0→1, default 0.5)]
 - jcreverb-module: [roomSize (0.1→1, default 0.5), mix (0→1, default 0.5)]
+- pad-reverb-module: [decay (1→30s, default 8), shimmer (0→1, default 0.4), sub (0→1, default 0), swell (0→1, default 0.5), tone (300→12000 Hz, default 4000), crush (0→1, default 0), mix (0→1, default 0.5)] — huge ambient pad reverb; shimmer adds an octave up in the tail, sub an octave down, swell fades notes in, crush is lo-fi grit. Use for ambient/post-rock/shoegaze tones, last in the chain
 - octave-down-module: [dry (0→1.5, default 1), oct1 (0→1.5, default 0.8), oct2 (0→1.5, default 0), tone (150→2000 Hz, default 500)] — OC-2/POG-style analogue octave down, best before drive/fuzz
 - ocd-drive-module: [drive (0→10, default 5), bass (-15→15 dB, default 0), mid (-15→15 dB, default 0), treble (-15→15 dB, default 0), level (-40→12 dB, default -6), blend (0→1, default 1)] — Fulltone OCD-style MOSFET overdrive, works on guitar and bass
 - bass-fuzz-module: [fuzz (0→10, default 6), tone (0→10, default 5), level (-40→12 dB, default -12), clean (0→1.5, default 0.8), xover (60→400 Hz, default 150), gate (-90→-30 dB, default -70)] — bass fuzz with a clean low-passed sub blended under it

@@ -4,6 +4,9 @@
 //   "bass-fuzz"   - two-stage fuzz with a Big Muff-style tone stack and a clean,
 //                   low-passed sub path blended underneath (keeps the low end)
 //   "octave-down" - OC-2/POG-style analogue octave divider (-1 and -2 octaves)
+//   "pad-reverb"  - "Bloom": ambient pad reverb with octave shimmer, sub, swell
+//                   and lo-fi crush (not bass specific, but it shares this file
+//                   so the worklet module is still loaded only once)
 //
 // The clipping stages run at 4x the context sample rate to keep aliasing down.
 // Everything here is plain JS with no allocation in process(), so CPU cost per
@@ -397,6 +400,238 @@ class OctaveDownProcessor extends AudioWorkletProcessor {
   }
 }
 
+// ---------------------------------------------------------------------------
+// "Bloom" pad reverb
+// ---------------------------------------------------------------------------
+// A huge, slow, synth-pad style reverb for ambient guitar:
+//   input -> swell (ducks pick attacks so notes fade in) -> 4 allpass diffusers
+//   -> 8-line feedback delay network with modulated reads and damping.
+// Pitch shifters sit *inside* three of the eight feedback paths, so every trip
+// round the tank climbs an octave (shimmer) or drops one (sub): the tail blooms
+// into octaves instead of just echoing back. The pitch shifters are unity gain
+// and every line loses energy each pass, so the tank always decays.
+// The wet signal then goes through an optional lo-fi crush and a tone filter.
+
+// Schroeder allpass used for input diffusion.
+class Allpass {
+  constructor(n, g) { this.buf = new Float32Array(n); this.n = n; this.i = 0; this.g = g; }
+  tick(x) {
+    const z = this.buf[this.i];
+    const v = x + this.g * z;
+    this.buf[this.i] = v;
+    this.i = this.i + 1 === this.n ? 0 : this.i + 1;
+    return z - this.g * v;
+  }
+}
+
+function pow2AtLeast(n) { let p = 1; while (p < n) p <<= 1; return p; }
+
+// Delay-line pitch shifter: two read taps sweep through a short window, each
+// Hann-faded, half a window apart (the fades sum to exactly 1).
+class PitchShifter {
+  constructor(fs, ratio, windowMs) {
+    this.W = Math.round((fs * windowMs) / 1000);
+    this.buf = new Float32Array(pow2AtLeast(this.W + 8));
+    this.mask = this.buf.length - 1;
+    this.w = 0;
+    this.phase = 0;
+    this.step = (1 - ratio) / this.W;
+  }
+  read(d) {
+    const pos = this.w - d;
+    const i0 = Math.floor(pos);
+    const f = pos - i0;
+    const a = this.buf[i0 & this.mask], b = this.buf[(i0 + 1) & this.mask];
+    return a + (b - a) * f;
+  }
+  tick(x) {
+    this.buf[this.w & this.mask] = x;
+    let p = this.phase + this.step;
+    p -= Math.floor(p);
+    this.phase = p;
+    let q = p + 0.5; if (q >= 1) q -= 1;
+    const sp = Math.sin(Math.PI * p), sq = Math.sin(Math.PI * q);
+    const y = this.read(p * this.W + 1) * sp * sp + this.read(q * this.W + 1) * sq * sq;
+    this.w++;
+    return y;
+  }
+}
+
+// In-place 8-point fast Walsh-Hadamard transform, scaled to stay lossless.
+function hadamard8(v) {
+  for (let h = 1; h < 8; h <<= 1) {
+    for (let i = 0; i < 8; i += h << 1) {
+      for (let j = i; j < i + h; j++) {
+        const a = v[j], b = v[j + h];
+        v[j] = a + b; v[j + h] = a - b;
+      }
+    }
+  }
+  const s = 1 / Math.sqrt(8);
+  for (let i = 0; i < 8; i++) v[i] *= s;
+}
+
+const PAD_LINE_MS = [37.3, 43.1, 51.7, 59.9, 67.3, 79.1, 89.9, 101.3];
+const PAD_DIFFUSER_MS = [4.7, 6.3, 9.1, 13.7];
+const PAD_SHIMMER_LINES = [0]; // octave up in this feedback path (one line keeps the climb slow)
+const PAD_SUB_LINE = 5; // octave down in this one
+// The two Hann-faded taps average 3/4 power on uncorrelated material.
+const PS_COMP = Math.sqrt(4 / 3);
+
+class PadReverbProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    const k = { automationRate: "k-rate" };
+    return [
+      { name: "decay", defaultValue: 8, minValue: 1, maxValue: 30, ...k },
+      { name: "shimmer", defaultValue: 0.4, minValue: 0, maxValue: 1, ...k },
+      { name: "sub", defaultValue: 0, minValue: 0, maxValue: 1, ...k },
+      { name: "swell", defaultValue: 0.5, minValue: 0, maxValue: 1, ...k },
+      { name: "tone", defaultValue: 4000, minValue: 300, maxValue: 12000, ...k },
+      { name: "crush", defaultValue: 0, minValue: 0, maxValue: 1, ...k },
+      { name: "mix", defaultValue: 0.5, minValue: 0, maxValue: 1, ...k },
+    ];
+  }
+
+  constructor() {
+    super();
+    const fs = sampleRate;
+    this.fs = fs;
+    this.inHp = new Biquad().set("highpass", fs, 80);
+    this.diffusers = PAD_DIFFUSER_MS.map((ms) => new Allpass(Math.round((fs * ms) / 1000), 0.7));
+
+    this.len = PAD_LINE_MS.map((ms) => (fs * ms) / 1000);
+    this.modDepth = (fs * 0.6) / 1000; // +/- 0.6 ms of read wobble = gentle chorus in the tail
+    this.lines = this.len.map((L) => new Float32Array(pow2AtLeast(Math.ceil(L + this.modDepth) + 4)));
+    this.masks = this.lines.map((b) => b.length - 1);
+    this.w = 0;
+    this.lfoPhase = PAD_LINE_MS.map((_, i) => i / 8);
+    this.lfoInc = PAD_LINE_MS.map((_, i) => (0.07 + 0.031 * i) / fs);
+    this.damp = PAD_LINE_MS.map(() => new OnePole(fs, 4000));
+    // DC blocker in every line; a real low cut only on the sub-octave line,
+    // where it stops the -1 octave piling up into mud.
+    this.loopHp = PAD_LINE_MS.map((_, j) => new OnePole(fs, j === PAD_SUB_LINE ? 60 : 3));
+    this.gains = new Float32Array(8);
+    this.v = new Float32Array(8);
+    this.decayState = NaN;
+    this.toneState = NaN;
+
+    this.up = PAD_SHIMMER_LINES.map(() => new PitchShifter(fs, 2, 60));
+    this.down = new PitchShifter(fs, 0.5, 80);
+
+    this.fastEnv = 0; this.slowEnv = 0;
+    this.fastA = 1 - Math.exp(-1 / (0.005 * fs));
+    this.slowA = 1 - Math.exp(-1 / (0.6 * fs));
+
+    this.crushHold = 0; this.crushCount = 0;
+    this.toneLp = new Biquad().set("lowpass", fs, 4000, 0.7);
+
+    this.sShimmer = new Smooth(fs, 50, 0.4);
+    this.sSub = new Smooth(fs, 50, 0);
+    this.sSwell = new Smooth(fs, 50, 0.5);
+    this.sMix = new Smooth(fs, 30, 0.5);
+  }
+
+  update(decay, tone) {
+    if (decay !== this.decayState) {
+      // per-line gain for a -60 dB tail after `decay` seconds
+      for (let j = 0; j < 8; j++) this.gains[j] = Math.pow(10, (-3 * this.len[j]) / (decay * this.fs));
+      this.decayState = decay;
+    }
+    if (tone !== this.toneState) {
+      // In-loop damping sits well above the tone knob: it darkens the tail over
+      // time without cutting the decay short.
+      const damp = clamp(tone * 2.5, 2000, this.fs * 0.45);
+      for (let j = 0; j < 8; j++) this.damp[j].setFreq(this.fs, damp);
+      this.toneLp.set("lowpass", this.fs, tone, 0.7);
+      this.toneState = tone;
+    }
+  }
+
+  process(inputs, outputs, p) {
+    const input = inputs[0] && inputs[0][0];
+    const output = outputs[0];
+    if (!output || !output[0]) return true;
+    const out = output[0];
+
+    this.update(clamp(p.decay[0], 1, 30), clamp(p.tone[0], 300, 12000));
+    const shimmerT = clamp(p.shimmer[0], 0, 1);
+    const subT = clamp(p.sub[0], 0, 1);
+    const swellT = clamp(p.swell[0], 0, 1);
+    const mixT = clamp(p.mix[0], 0, 1);
+    const crush = clamp(p.crush[0], 0, 1);
+    const holdN = 1 + Math.floor(crush * crush * 15);
+    const q = Math.pow(2, 15 - crush * 11);
+
+    const v = this.v, lines = this.lines, masks = this.masks;
+    for (let i = 0; i < out.length; i++) {
+      const dry = input ? input[i] : 0;
+
+      // Swell: the fast envelope jumps on a pick attack, the slow one lags, so
+      // their ratio ducks the attack and lets the sustain through.
+      const a = Math.abs(dry);
+      this.fastEnv += this.fastA * (a - this.fastEnv);
+      this.slowEnv += this.slowA * (a - this.slowEnv);
+      const duck = Math.min(1, this.slowEnv / (this.fastEnv + 1e-9));
+      const sw = this.sSwell.tick(swellT);
+      let x = this.inHp.tick(dry) * (1 - sw + sw * duck * duck);
+      for (let d = 0; d < 4; d++) x = this.diffusers[d].tick(x);
+
+      // Read the eight lines (each with its own slow LFO on the read point).
+      let wet = 0;
+      for (let j = 0; j < 8; j++) {
+        let ph = this.lfoPhase[j] + this.lfoInc[j];
+        if (ph >= 1) ph -= 1;
+        this.lfoPhase[j] = ph;
+        const pos = this.w - this.len[j] - this.modDepth * (1 + Math.sin(2 * Math.PI * ph));
+        const i0 = Math.floor(pos);
+        const f = pos - i0;
+        const buf = lines[j], m = masks[j];
+        const s0 = buf[i0 & m], s1 = buf[(i0 + 1) & m];
+        v[j] = s0 + (s1 - s0) * f;
+        wet += j & 1 ? -v[j] : v[j];
+      }
+      wet *= 0.4;
+
+      hadamard8(v);
+
+      const sh = this.sShimmer.tick(shimmerT);
+      const sb = this.sSub.tick(subT);
+      // Equal-power blend: the shifted signal is uncorrelated with the original,
+      // so a plain linear crossfade would drain the tank at mid settings.
+      const shA = Math.cos(sh * Math.PI * 0.5), shB = Math.sin(sh * Math.PI * 0.5) * PS_COMP;
+      for (let k = 0; k < PAD_SHIMMER_LINES.length; k++) {
+        const j = PAD_SHIMMER_LINES[k];
+        v[j] = shA * v[j] + shB * this.up[k].tick(v[j]);
+      }
+      const sbA = Math.cos(sb * Math.PI * 0.5), sbB = Math.sin(sb * Math.PI * 0.5) * PS_COMP;
+      v[PAD_SUB_LINE] = sbA * v[PAD_SUB_LINE] + sbB * this.down.tick(v[PAD_SUB_LINE]);
+
+      const wi = this.w;
+      for (let j = 0; j < 8; j++) {
+        let y = this.damp[j].tick(v[j] * this.gains[j]);
+        y -= this.loopHp[j].tick(y);
+        y = Math.tanh(y + (j & 2 ? -x : x) * 0.4); // tanh only bites if the tank runs hot
+        lines[j][wi & masks[j]] = y;
+      }
+      this.w = (wi + 1) & 0x3fffffff;
+
+      // Lo-fi crush: sample-rate hold plus bit reduction, scaled by one knob.
+      if (crush > 0) {
+        if (this.crushCount <= 0) { this.crushHold = Math.round(wet * q) / q; this.crushCount = holdN; }
+        this.crushCount--;
+        wet = this.crushHold;
+      }
+      wet = this.toneLp.tick(wet);
+
+      const mx = this.sMix.tick(mixT);
+      out[i] = dry * Math.cos(mx * Math.PI * 0.5) + wet * Math.sin(mx * Math.PI * 0.5);
+    }
+    for (let c = 1; c < output.length; c++) output[c].set(out);
+    return true;
+  }
+}
+
 registerProcessor("ocd-drive", OcdDriveProcessor);
 registerProcessor("bass-fuzz", BassFuzzProcessor);
 registerProcessor("octave-down", OctaveDownProcessor);
+registerProcessor("pad-reverb", PadReverbProcessor);
