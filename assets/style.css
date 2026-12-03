@@ -667,3 +667,31 @@ input[type="range"] {
     text-transform: uppercase;
   }
 }
+
+/* Pedals with more than 3 knobs (bass pedals): tighter rows so the name
+   plate and footswitch stay clear of the sliders. */
+.fx-module.fx-module-dense .slider-section {
+  height: auto;
+  margin: 0;
+}
+.fx-module.fx-module-dense .slider-container {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.fx-module.fx-module-dense .slider-container label {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+.fx-module.fx-module-dense h2 {
+  font-size: 22px;
+  margin: 10px 0;
+  padding: 6px;
+}
+.fx-module.fx-module-dense .button-container button {
+  width: 70px;
+  height: 70px;
+  margin: 8px 0;
+  padding: 0;
+  font-size: 1rem;
+}

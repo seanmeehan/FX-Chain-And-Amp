@@ -1,3 +1,6 @@
+// Synthesised bass-cab IRs (see assets/ampIRs/README.md)
+const LOCAL_IRS = ["Bass_8x10_Synth", "Bass_4x10_Synth"];
+
 class ConvolverAmpModule {
   constructor(
     basePath,
@@ -44,6 +47,15 @@ class ConvolverAmpModule {
   }
 
   getAmpIRs() {
+    // Bass cabs ship with this repo, so they're listed locally rather than
+    // via the GitHub API listing below (which points at the upstream repo).
+    LOCAL_IRS.forEach((name) => {
+      const option = document.createElement("option");
+      option.value = new URL(`../../ampIRs/${name}.wav`, import.meta.url).href;
+      option.textContent = name;
+      this.ampType.appendChild(option);
+    });
+
     fetch(this.basePath, { headers: this.headers })
       .then((response) => response.json())
       .then((data) => {
