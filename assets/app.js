@@ -98,7 +98,7 @@ const PEDAL_CATEGORIES = [
   ["Dynamics, Pitch & Filters", ["volume-module", "pitchshifter-module", "compressor-module", "autowah-module"]],
   ["Gain & Distortion", ["trebleboost-module", "distortion-module", "distortion-module-2", "bitcrusher-module", "chebydistortion-module", "fuzz-module"]],
   ["Modulation", ["chorus-module", "phaser-module", "tremolo-module", "vibrato-module"]],
-  ["Delay & Reverb", ["delay-module", "pingpong-delay-module", "reverb-module", "jcreverb-module"]],
+  ["Delay & Reverb", ["delay-module", "pingpong-delay-module", "reverb-module", "jcreverb-module", "pad-reverb-module"]],
   ["Bass", ["octave-down-module", "ocd-drive-module", "bass-fuzz-module"]],
 ];
 
